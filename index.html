@@ -470,6 +470,15 @@ async function viewScores(soft) {
     <div class="card">${groups[k].map(e => gameRow(e, l.path)).join('')}</div>`).join('') +
     `<p class="note" style="text-align:center">Swipe left or right to change day. Tap a team for its schedule.</p>`;
   S.anyLive = evs.some(e => e.competitions[0].status.type.state === 'in');
+  addFlags(l);
+}
+// European club competitions: add each club's country flag next to its name
+function addFlags(l) {
+  if (!/uefa\.(champions|europa)/.test(l.path)) return;
+  main.querySelectorAll('[data-team]').forEach(el => {
+    const nm = el.querySelector('.nm, td.tm span'); if (!nm || el.dataset.flagged) return; el.dataset.flagged = 1;
+    clubCountry(el.dataset.team).then(c => { const f = c.split(' ')[0]; if (f && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(f)) nm.insertAdjacentHTML('afterend', `<span title="${esc(c.split(' \u00b7 ')[0])}" style="margin-left:4px;font-size:13px">${f}</span>`); }).catch(() => {});
+  });
 }
 async function conferences(l) { const d = await getJSON('data/conferences.json?d=' + ymdPT(), 6 * 3600e3); return d[l.id] || []; }
 function standingsURL(l, groupId) { return groupId ? STAND + l.path + '/standings?group=' + groupId : STAND + l.path + '/standings' + (l.std ? '?' + l.std : ''); }
@@ -628,6 +637,7 @@ async function viewStandings(soft) {
   const groups = flattenStandings(d);
   if (!groups.length) { main.innerHTML = `<div class="empty">No standings available for ${esc(l.name)} right now.</div>`; return; }
   main.innerHTML = groups.map(g => standingsTable(g, l)).join('') + `<p class="note">Tap a team for its schedule and results.</p>`;
+  addFlags(l);
 }
 function teamCell(t) { const n = t.shortDisplayName || t.displayName || t.nickname || t.location || t.name || t.abbreviation || ''; return `<td class="tm">${img(logo(t))}<span>${esc(n)}</span></td>`; }
 function standingsTable(g, l) {
@@ -683,6 +693,26 @@ async function viewRankings() {
     ${(p.ranks || []).map(x => { const t = x.team || {}; return `<tr class="${FAV_IDS.has(String(t.id)) ? 'me' : ''}" data-team="${esc(t.id)}" data-tpath="${esc(l.path)}"><td>${x.current}</td>${teamCell({ ...t, logo: logo(t) })}<td>${esc(x.recordSummary || '')}</td><td style="color:var(--dim)">${x.previous || '-'}</td></tr>`; }).join('')}</table></div>`).join('');
 }
 
+
+/* ------------- club country (from ESPN team slug prefix, e.g. "ger.mainz") ------------- */
+const COUNTRY = { eng:['England','gbeng'], sco:['Scotland','gbsct'], wal:['Wales','gbwls'], nir:['Northern Ireland','GB'], irl:['Ireland','IE'], esp:['Spain','ES'], ita:['Italy','IT'], ger:['Germany','DE'], fra:['France','FR'],
+  por:['Portugal','PT'], ned:['Netherlands','NL'], bel:['Belgium','BE'], tur:['Turkey','TR'], gre:['Greece','GR'], aut:['Austria','AT'], sui:['Switzerland','CH'], den:['Denmark','DK'], nor:['Norway','NO'],
+  swe:['Sweden','SE'], fin:['Finland','FI'], isl:['Iceland','IS'], cze:['Czechia','CZ'], pol:['Poland','PL'], cro:['Croatia','HR'], srb:['Serbia','RS'], ukr:['Ukraine','UA'], rus:['Russia','RU'], cyp:['Cyprus','CY'],
+  isr:['Israel','IL'], hun:['Hungary','HU'], rou:['Romania','RO'], bul:['Bulgaria','BG'], svk:['Slovakia','SK'], svn:['Slovenia','SI'], aze:['Azerbaijan','AZ'], kaz:['Kazakhstan','KZ'], mlt:['Malta','MT'],
+  bih:['Bosnia','BA'], mne:['Montenegro','ME'], mkd:['North Macedonia','MK'], alb:['Albania','AL'], kos:['Kosovo','XK'], arm:['Armenia','AM'], geo:['Georgia','GE'], mda:['Moldova','MD'], blr:['Belarus','BY'],
+  lva:['Latvia','LV'], ltu:['Lithuania','LT'], est:['Estonia','EE'], lux:['Luxembourg','LU'], and:['Andorra','AD'], gib:['Gibraltar','GI'], fro:['Faroe Islands','FO'], smr:['San Marino','SM'], lie:['Liechtenstein','LI'],
+  usa:['USA','US'], mex:['Mexico','MX'], can:['Canada','CA'], bra:['Brazil','BR'], arg:['Argentina','AR'], ksa:['Saudi Arabia','SA'] };
+function flagOf(code) {
+  if (!code) return '';
+  if (code.startsWith('gb')) return String.fromCodePoint(0x1F3F4, ...[...code].map(c => 0xE0000 + c.charCodeAt(0)), 0xE007F);
+  return String.fromCodePoint(...[...code].map(c => 0x1F1E6 + c.charCodeAt(0) - 65));
+}
+async function clubCountry(teamId) {
+  const d = await getJSON('data/clubs.json?d=' + ymdPT(), 6 * 3600e3);
+  const c = COUNTRY[d[String(teamId)]];
+  return c ? flagOf(c[1]) + ' ' + c[0] : '';
+}
+
 /* ============================== SHEETS (game, team, player) ============================== */
 const sheetEl = document.getElementById('sheet');
 function openSheet() { document.getElementById('scrim').classList.add('open'); sheetEl.classList.add('open'); }
@@ -706,9 +736,11 @@ function gameSheet(id, path) {
     const cs = [...comp.competitors].sort((a, b) => (a.homeAway === 'home') === soccer ? -1 : 1);
     const st = comp.status.type, pre = st.state === 'pre';
     const tp = soccer ? 'soccer/all' : path;
-    const side = c => `<div data-team="${esc(c.team.id)}" data-tpath="${esc(tp)}">${img(logo(c.team) || (c.team.logos && c.team.logos[0] && c.team.logos[0].href))}<div class="n">${esc(c.team.displayName)}</div><div class="note" style="margin:2px 0">${esc((c.record && c.record[0] && c.record[0].summary) || '')}</div></div>`;
+    const euro = /uefa\.(champions|europa)/.test(path);
+    const ctry = euro ? await Promise.all(cs.map(c => clubCountry(c.team.id).then(x => x.split(' \u00b7 ')[0]).catch(() => ''))) : ['', ''];
+    const side = (c, i) => `<div data-team="${esc(c.team.id)}" data-tpath="${esc(tp)}">${img(logo(c.team) || (c.team.logos && c.team.logos[0] && c.team.logos[0].href))}<div class="n">${esc(c.team.displayName)}</div>${ctry[i] ? `<div class="note" style="margin:2px 0;color:var(--ink)">${esc(ctry[i])}</div>` : ''}<div class="note" style="margin:2px 0">${esc((c.record && c.record[0] && c.record[0].summary) || '')}</div></div>`;
     let h = `<div class="sub" style="text-align:center">${esc(d.header.league && d.header.league.name || '')}</div>
-      <div class="big">${side(cs[0])}<div><div class="sc">${pre ? 'vs' : esc(cs[0].score ?? '') + '-' + esc(cs[1].score ?? '')}</div><div class="status ${st.state === 'in' ? 'live' : ''}">${esc(pre ? relDay(comp.date) + ' \u00b7 ' + ptTime(comp.date) : st.shortDetail || st.detail)}</div></div>${side(cs[1])}</div>`;
+      <div class="big">${side(cs[0], 0)}<div><div class="sc">${pre ? 'vs' : esc(cs[0].score ?? '') + '-' + esc(cs[1].score ?? '')}</div><div class="status ${st.state === 'in' ? 'live' : ''}">${esc(pre ? relDay(comp.date) + ' \u00b7 ' + ptTime(comp.date) : st.shortDetail || st.detail)}</div></div>${side(cs[1], 1)}</div>`;
     const tabs = soccer ? [['stats', 'Stats'], ['timeline', 'Timeline'], ['lineups', 'Lineups'], ['info', 'Info']] : [['box', 'Box score'], ['info', 'Info']];
     h += `<div class="seg">${tabs.map(([k, n]) => `<button data-gtab="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     if (tab === 'stats') h += soccerStats(d, cs);
@@ -809,7 +841,8 @@ function gameInfo(d, comp) {
 /* ---- team ---- */
 function teamSheet(teamId, path) {
   return async () => {
-    const { team, evs } = await teamSchedule(path, teamId);
+    const soccerTeam = path.startsWith('soccer');
+    const [{ team, evs }, country] = await Promise.all([teamSchedule(path, teamId), soccerTeam ? clubCountry(teamId).catch(() => '') : '']);
     const past = evs.filter(e => e.competitions[0].status.type.state === 'post').slice(-12).reverse();
     const next = evs.filter(e => e.competitions[0].status.type.state !== 'post').slice(0, 12);
     const soccer = path.startsWith('soccer');
@@ -821,7 +854,7 @@ function teamSheet(teamId, path) {
       const evPath = soccer ? 'soccer/' + ((e.league && e.league.slug) || 'eng.1') : path;
       return `<div class="kv" data-ev="${esc(e.id)}" data-path="${esc(evPath)}"><span>${esc(ptDate(e.date, { month: 'short', day: 'numeric' }))} ${us.homeAway === 'home' ? 'vs' : '@'} ${esc((them.team || {}).shortDisplayName || (them.team || {}).displayName || '')}${compName ? ` <small style="color:var(--dim)">${esc(compName)}</small>` : ''}</span><span style="${post ? (us.winner ? 'color:var(--ok)' : them.winner ? 'color:var(--live)' : '') : live ? 'color:var(--live)' : ''}">${esc(res)}</span></div>`;
     };
-    return `<div class="phead">${img(logo(team))}<div><h2>${esc(team.displayName || '')}</h2><div class="sub">${esc([team.recordSummary, team.standingSummary].filter(Boolean).join(' \u00b7 '))}</div></div></div>
+    return `<div class="phead">${img(logo(team))}<div><h2>${esc(team.displayName || '')}</h2>${country ? `<div class="sub" style="color:var(--ink);margin:2px 0 0">${esc(country)}</div>` : ''}<div class="sub">${esc([team.recordSummary, team.standingSummary].filter(Boolean).join(' \u00b7 '))}</div></div></div>
       <div class="sec"><span>Upcoming</span></div>${next.map(row).join('') || '<div class="note">None scheduled.</div>'}
       <div class="sec"><span>Recent results</span></div>${past.map(row).join('') || '<div class="note">None yet.</div>'}
       <p class="note">Tap a game for details.</p>`;

@@ -30,7 +30,7 @@ jobs:
       - name: Fetch golf rankings
         run: python scripts/fetch_golf_rankings.py
       - name: Fetch college conference lists
-        run: python scripts/fetch_conferences.py
+        run: python scripts/fetch_conferences.py && python scripts/fetch_clubs.py
       - name: Commit if changed
         if: github.event_name != 'push'
         run: |
