@@ -12,13 +12,19 @@ try:
 except Exception as e:
     print("OWGR fetch failed, keeping previous file:", e, file=sys.stderr)
     sys.exit(0)
+from datetime import date, timedelta
+def age_of(bd):
+    try:
+        b = date.fromisoformat(str(bd)[:10]); t = date.today()
+        return t.year - b.year - ((t.month, t.day) < (b.month, b.day))
+    except Exception:
+        return None
 players = []
 for x in d.get("rankingsList", [])[:100]:
     p = x.get("player") or {}
     c = p.get("country") or {}
     players.append({"rank": x.get("rank"), "name": p.get("fullName") or (p.get("firstName", "") + " " + p.get("lastName", "")).strip(),
-                    "country": c.get("code3") or c.get("name") or "", "avg": x.get("pointsAverage"), "events": x.get("divisorActual"), "last": x.get("lastWeekRank")})
-from datetime import date, timedelta
+                    "country": c.get("code3") or c.get("name") or "", "avg": x.get("pointsAverage"), "events": x.get("divisorActual"), "last": x.get("lastWeekRank"), "age": age_of(p.get("birthDate"))})
 t = date.today(); as_of = (t - timedelta(days=(t.weekday() + 1) % 7)).isoformat()  # OWGR publishes Sundays/Mondays
 if not players:
     print("No players in response; keeping previous file", file=sys.stderr); sys.exit(0)
