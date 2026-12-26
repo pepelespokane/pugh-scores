@@ -1,7 +1,7 @@
 # Pugh Scores
 
 Home-screen PWA for scores, standings and rankings, built around Stephen's teams and leagues
-(dark score-card style; no ads, no news; all times Pacific; every game shows where to watch it).
+(dark score-card style; no ads, no news; times follow the phone's time zone; every game shows its channel).
 
 - Live: https://pepelespokane.github.io/pugh-scores/
 - Repo: github.com/pepelespokane/pugh-scores (public; no personal data in it)
@@ -26,9 +26,17 @@ Home-screen PWA for scores, standings and rankings, built around Stephen's teams
   conference filter hides itself until the season starts.
 
 ## Where to watch
-`SERVICES` in index.html maps ESPN channel names to services. "TV services" button toggles them
-(saved per phone). Green = in lineup, gold = Peacock (dad's login, must-watch), gray = not in lineup.
-Planned: ESPN bundle -> plain Disney+ ~3/25/27; cancel YouTube TV late May 2027.
+Channel names only, straight from ESPN (no "is it in my lineup" labels; removed 12/26/26).
+
+## Games (v4, 12/26/26)
+- Tapping anywhere on a game opens its box score; teams open from inside the game sheet.
+- Box score shows one team at a time (starts on a favorite, else the left team). Plays tab = play by play.
+- `liveInfo()` builds the live line (who has the ball, last play). Football and baseball come from ESPN;
+  basketball possession is worked out from the last play because ESPN doesn't publish it.
+- Live games refresh every 20 seconds, including the open sheet. Pull down refreshes everything and
+  picks up a new app version.
+- Club flags: `scripts/fetch_clubs.py`. Clubs with no country in their ESPN slug go in `OVERRIDES`;
+  the Action log prints "no country" for new ones.
 
 ## Install
 Safari -> Share -> Add to Home Screen. Bump `CACHE_NAME` in service-worker.js on each release.

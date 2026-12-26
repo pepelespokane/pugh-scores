@@ -1,6 +1,6 @@
 // Pugh Scores service worker: network-first app shell, falls back to cache offline.
 // Live score data comes from ESPN (other origin) and is never cached here.
-const CACHE_NAME = 'pugh-scores-v3';
+const CACHE_NAME = 'pugh-scores-v4';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png'];
 
 self.addEventListener('install', (event) => {
