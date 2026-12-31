@@ -38,5 +38,11 @@ Channel names only, straight from ESPN (no "is it in my lineup" labels; removed 
 - Club flags: `scripts/fetch_clubs.py`. Clubs with no country in their ESPN slug go in `OVERRIDES`;
   the Action log prints "no country" for new ones.
 
+## v5 (12/31/26)
+- Football games have a Scoring tab: `scoringPlays` by quarter with the running score.
+- Betting lines (`lineOf()`, DraftKings via ESPN) show on games that haven't started, and on a team's schedule for
+  games in the next 8 days. ESPN drops the line from the scoreboard once a game is over.
+- NFL and NBA standings switch between Division and Conference (seed order, playoff cut lines in `cuts`).
+
 ## Install
 Safari -> Share -> Add to Home Screen. Bump `CACHE_NAME` in service-worker.js on each release.
